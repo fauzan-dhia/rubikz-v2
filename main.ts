@@ -39,7 +39,7 @@ let masks=[0xf00];for(let x=0;x<4096;x++)if(x!==0xf00&&x.toString(2).replace(/0/
 const p2=[0,1,2,4,7,9,10,11,13,16],all=id(18);let T,E,S,C,P,Q,TS,ES,CQ,PQ,TE,CM,PM,MC,MP,CE,PC;
 function tab(n,ms,fn){let t=new Uint16Array(n*ms.length);for(let i=0;i<n;i++)for(let j=0;j<ms.length;j++)t[i*ms.length+j]=fn(i,moves[ms[j]]);return t;}
 function prune(a,b,na,nb,k){let d=new Uint8Array(na*nb);d.fill(255);d[0]=0;let q=new Int32Array(d.length),end=1;for(let h=0;h<end;h++){let x=q[h],i=x/nb|0,j=x%nb,v=d[x]+1;for(let m=0;m<k;m++){let y=a[i*k+m]*nb+b[j*k+m];if(d[y]===255){d[y]=v;q[end++]=y;}}}return d;}
-function init(){T=tab(2187,all,(i,m)=>{let a=unori(i,8,3);return ori(m[0].map((v,j)=>(a[v]+m[1][j])%3),3)});E=tab(2048,all,(i,m)=>{let a=unori(i,12,2);return ori(m[2].map((v,j)=>a[v]^m[3][j]),2)});S=tab(495,all,(i,m)=>{let x=0;for(let j=0;j<12;j++)if(masks[i]>>m[2][j]&1)x|=1<<j;return mi[x]});initProbe();initG1();initCornerDense();initSymBack();initEdge4();initJoint();
+function init(){T=tab(2187,all,(i,m)=>{let a=unori(i,8,3);return ori(m[0].map((v,j)=>(a[v]+m[1][j])%3),3)});E=tab(2048,all,(i,m)=>{let a=unori(i,12,2);return ori(m[2].map((v,j)=>a[v]^m[3][j]),2)});S=tab(495,all,(i,m)=>{let x=0;for(let j=0;j<12;j++)if(masks[i]>>m[2][j]&1)x|=1<<j;return mi[x]});initProbe();initG1();initCornerDense();initSymBack();initEdge4();initJoint();initEJ();initEP();
 }
 const skip=(f,last)=>f===last||f+3===last;const inv=m=>m%3===1?m:m%3===0?m+2:m-2;
 // Exact reverse BFS within the phase-two group. Distances and next steps.
@@ -58,8 +58,8 @@ function h2(c,p,q){return Math.max(CQ[c*24+q],PQ[p*24+q],CE[c*70+PM[p]],PC[p*70+
 let C18,E4,pos4,merge,small8,q4;
 const pc12=new Uint8Array(4096);for(let i=1;i<4096;i++)pc12[i]=pc12[i>>1]+(i&1);
 function rank4(a){let u=0,x=0;for(let i=0;i<4;i++){let p=a[i];x=x*(12-i)+p-pc12[u&((1<<p)-1)];u|=1<<p;}return x;}
-function unrank4(x){let a=[],ds=[],u=id(12);for(let i=3;i>=0;i--){ds[i]=x%(12-i);x=x/(12-i)|0;}for(let i=0;i<4;i++)a.push(u.splice(ds[i],1)[0]);return a;}
-function initProbe(){C18=tab(40320,all,(i,m)=>{let a=unrank(i,8);return rank(m[0].map(v=>a[v]));});const invp=moves.map(m=>id(12).map(i=>m[2].indexOf(i)));E4=new Uint16Array(11880*18);small8=new Int16Array(11880);small8.fill(-1);q4=new Int16Array(11880);q4.fill(-1);let j=0;for(let i=0;i<11880;i++){let a=unrank4(i);if(a.every(x=>x<8))small8[i]=j++;if(a.every(x=>x>=8)){let b=[];for(let k=0;k<4;k++)b[a[k]-8]=k;q4[i]=rank(b);}for(let m=0;m<18;m++)E4[i*18+m]=rank4(a.map(x=>invp[m][x]));}merge=new Uint16Array(1680*1680);for(let i=0;i<40320;i++){let a=unrank(i,8),x=[],y=[];for(let j=0;j<8;j++)if(a[j]<4)x[a[j]]=j;else y[a[j]-4]=j;merge[small8[rank4(x)]*1680+small8[rank4(y)]]=i;}}
+const ur4Cache=new Array(11880);function unrank4(x){if(ur4Cache[x])return ur4Cache[x];let ix=x,a=[],ds=[],u=id(12);for(let i=3;i>=0;i--){ds[i]=x%(12-i);x=x/(12-i)|0;}for(let i=0;i<4;i++)a.push(u.splice(ds[i],1)[0]);return ur4Cache[ix]=a;}
+function initProbe(){C18=new Uint16Array(40320*18);let v=new Array(8);for(let i=0;i<40320;i++){let a=unrank(i,8);for(let j=0;j<18;j++){let p=moves[j][0];for(let k=0;k<8;k++)v[k]=a[p[k]];C18[i*18+j]=rank(v);}}const invp=moves.map(m=>id(12).map(i=>m[2].indexOf(i)));E4=new Uint16Array(11880*18);small8=new Int16Array(11880);small8.fill(-1);q4=new Int16Array(11880);q4.fill(-1);let j=0;for(let i=0;i<11880;i++){let a=unrank4(i);if(a.every(x=>x<8))small8[i]=j++;if(a.every(x=>x>=8)){let b=[];for(let k=0;k<4;k++)b[a[k]-8]=k;q4[i]=rank(b);}for(let m=0;m<18;m++)E4[i*18+m]=rank4(a.map(x=>invp[m][x]));}merge=new Uint16Array(1680*1680);for(let i=0;i<40320;i++){let a=unrank(i,8),x=[],y=[];for(let j=0;j<8;j++)if(a[j]<4)x[a[j]]=j;else y[a[j]-4]=j;merge[small8[rank4(x)]*1680+small8[rank4(y)]]=i;}}
 function coord(s){return [ori(s[1],3),ori(s[3],2),slice(s),rank(s[0]),...Array.from({length:3},(_,g)=>rank4([0,1,2,3].map(i=>s[2].indexOf(g*4+i))))];}
 const cut1=(t,e,z,d)=>d<=GDEPTH+1?gh(t,e,z)>=d:TS[t*495+z]>=d||ES[e*495+z]>=d||TE[t*2048+e]>=d;
 const cut2=(c,p,q,d)=>CQ[c*24+q]>=d||PQ[p*24+q]>=d||CE[c*70+PM[p]]>=d||PC[p*70+CM[c]]>=d;
@@ -90,7 +90,7 @@ let beamTasks=[];for(let x of states){let beam=[x];for(let depth=1;depth<=6;dept
 beamTasks.sort((a,b)=>a.h+a.pre.length-b.h-b.pre.length||b.pre.length-a.pre.length);probe(beamTasks,budget*2.0,80,[0,1,2,3]);
 probe(states,remain,8,[1,2,3,4,5]);return best;}
 // Sixteen UD-axis preserving symmetries; truncated exact phase-1 distance.
-let G1,GClass,GNorm,GTw,GSym,GSRot,GERot,GEDelta,GKey;const GDEPTH=8;
+let G1,GClass,GNorm,GTw,GSym,GSRot,GERot,GEDelta,GKey,GMC,GSMove,GSComp,GTMove;const GDEPTH=8;
 function initG1(){
  const gm=new Map(geom.map((v,i)=>[v.join(),i])),sy=[];
  for(let p of [[0,1,2],[2,1,0]])for(let a of [1,-1])for(let b of [1,-1])for(let c of [1,-1]){let sg=[a,b,c],det=(p[0]===0?1:-1)*a*b*c,fm=geom.map(v=>gm.get(p.map((x,i)=>v[x]*sg[i]).concat(p.map((x,i)=>v[x+3]*sg[i])).join())),cp=[],ep=[],eo=[];for(let i=0;i<8;i++){let v=fm[CF[i][0]],j=CF.findIndex(x=>x.includes(v));if(CF[j][0]!==v)throw Error('corner symmetry');cp[i]=j;}for(let i=0;i<12;i++){let v=fm[EF[i][0]],j=EF.findIndex(x=>x.includes(v));ep[i]=j;eo[i]=EF[j].indexOf(v);}sy.push({cp,ep,eo,det,fm,fc:all.slice(0,6).map(f=>fm[9*f+4]/9|0)});}
@@ -106,7 +106,10 @@ function initG1(){
  const d=new Uint8Array(Math.ceil(n*2187/2)),q=new Uint32Array(GDEPTH===9?10000000:1000000);let end=0,count=0;
  function get(k){return (d[k>>>1]>>>((k&1)*4))&15;}function set(k,v){d[k>>>1]|=v<<((k&1)*4);}function put(cl,base,t,v){let k=base+t;if(get(k))return;set(k,v);count++;if(v<=GDEPTH){if(end===q.length)throw Error('G1 queue full');q[end++]=k;}let ss=stabs[cl];if(ss)for(let r of ss){let y=base+GTw[r*2187+t];if(!get(y)){set(y,v);count++;if(v<=GDEPTH){if(end===q.length)throw Error('G1 queue full');q[end++]=y;}}}}
  put(0,0,0,1);for(let h=0;h<end;h++){let x=q[h],cl=x/2187|0,t=x%2187,v=get(x)+1,ci=cl*18,ti=t*18;for(let m=0;m<18;m++){let k=ci+m,b=mc[k],tt=GTw[mr[k]*2187+T[ti+m]];if(!get(b+tt))put(b/2187|0,b,tt,v);}}
- G1=d;GKey=new Uint32Array(GClass.length);for(let i=0;i<GKey.length;i++)GKey[i]=(GClass[i]*2187)|(GNorm[i]<<28);GClass=null;GNorm=null;
+ GMC=new Uint32Array(mc.length);for(let i=0;i<mc.length;i++)GMC[i]=mc[i]|(mr[i]<<28);
+ GSMove=new Uint8Array(16*18);GSComp=new Uint8Array(16*16);GTMove=new Uint16Array(16*18*2187);
+ for(let r=0;r<16;r++){for(let m=0;m<18;m++)GSMove[r*18+m]=sy[r].fc[m/3|0]*3+(sy[r].det===1?m%3:2-m%3);for(let q=0;q<16;q++){let k=sy.findIndex(x=>x.fm.every((v,i)=>v===sy[r].fm[sy[q].fm[i]]));if(k<0)throw Error('G1 comp');GSComp[r*16+q]=k;}for(let m=0;m<18;m++)for(let t=0;t<2187;t++)GTMove[(r*18+m)*2187+t]=GTw[r*2187+T[t*18+m]];}
+ G1=d;GKey=new Uint32Array(GClass.length);for(let i=0;i<GKey.length;i++)GKey[i]=(GClass[i]*2187)|(GNorm[i]<<28);GClass=null;GNorm=null;for(let i=0;i<2500;i++){let t=(i*527+17)%2187,e=(i*691+3)%2048,z=(i*67+19)%495,k=GKey[e*495+z],r=k>>>28,b=k&0xfffffff,tt=GTw[r*2187+t],c=(b/2187|0)*18;for(let m=0;m<18;m++){let mm=GSMove[r*18+m],kk=GMC[c+mm],rr=kk>>>28,bb=kk&0xfffffff,nt=GTMove[(rr*18+mm)*2187+tt],ix=bb+nt,h=((G1[ix>>>1]>>>((ix&1)*4))&15)||GDEPTH+2;if(h-1!==gh(T[t*18+m],E[e*18+m],S[z*18+m]))throw Error('G1 direct symmetry transition');}}
 }
 function gh(t,e,z){let k=GKey[e*495+z],i=(k&0xfffffff)+GTw[(k>>>28)*2187+t],v=(G1[i>>>1]>>>((i&1)*4))&15;return (v||GDEPTH+2)-1;}
 function checkG1(s){let a=face(s),t=ori(s[1],3),e=ori(s[3],2),z=slice(s),h=gh(t,e,z);for(let r=0;r<16;r++){let sy=GSym[r],b=[];for(let i=0;i<54;i++)b[sy.fm[i]]=colors[sy.fc[colors.indexOf(a[i])]];let x=parse(b.join(''));if(ori(x[1],3)!==GTw[r*2187+t]||ori(x[3],2)!==(GERot[r*2048+e]^GEDelta[r*495+z])||slice(x)!==GSRot[r*495+z]||gh(...coord(x))!==h)throw Error('symmetry check '+r);}}
@@ -153,7 +156,7 @@ function initFullSym(){
   for(let g=0;g<3;g++){
    let dest=groups.findIndex(x=>groups[g].every(v=>x.includes(sr.ep[v])));if(dest<0)throw Error('sym group');symGroup[r*3+g]=dest;
    let perm=groups[g].map(v=>groups[dest].indexOf(sr.ep[v]));let base=(r*3+g)*11880;
-   for(let p=0;p<11880;p++){let a=unrank4(p),v=[],bits=0;for(let j=0;j<4;j++){let d=sr.ep[a[j]];v[perm[j]]=d;if(sr.eo[groups[g][j]]&&d<11)bits|=1<<(10-d);}symRank[base+p]=rank4(v);symEDelta[base+p]=bits;}
+   let v=new Array(4);for(let p=0;p<11880;p++){let a=unrank4(p),bits=0;for(let j=0;j<4;j++){let d=sr.ep[a[j]];v[perm[j]]=d;if(sr.eo[groups[g][j]]&&d<11)bits|=1<<(10-d);}symRank[base+p]=rank4(v);symEDelta[base+p]=bits;}
   }
  }
  // Verify transformations of complete random cubie states against an independent sticker transform.
@@ -184,20 +187,20 @@ function initEdge4(){e4pos=new Uint8Array(11880*4);e4flip=new Uint8Array(11880*1
  for(let p=0;p<11880;p++){let a=unrank4(p);e4pos.set(a,p*4);for(let m=0;m<18;m++){let v=0;for(let j=0;j<4;j++)v|=moves[m][3][moves[m][2].indexOf(a[j])]<<j;e4flip[p*18+m]=v;}}
  e4d=groups.map(g=>{let d=new Uint8Array(11880*16);d.fill(255);let q=new Uint32Array(d.length),end=1,home=rank4(g)*16;d[home]=0;q[0]=home;for(let i=0;i<end;i++){let x=q[i],p=x>>>4,b=x&15,v=d[x]+1;for(let m=0;m<18;m++){let y=(E4[p*18+m]<<4)|(b^e4flip[p*18+m]);if(d[y]===255){d[y]=v;q[end++]=y;}}}return d;});}
 function e4h(g,p,e){let i=p*4,b=eoBits[e],bits=(b>>>e4pos[i]&1)|((b>>>e4pos[i+1]&1)<<1)|((b>>>e4pos[i+2]&1)<<2)|((b>>>e4pos[i+3]&1)<<3);return e4d[g][p*16+bits];}
-function symBeam(s,inc,width=24000,firstOmittedFace=3,rootAxis=-1){if(inc.length<=14)return inc;let best=inc,root=coordAxis(s),r2=coord(rotate(s)),r3=coord(rotate(rotate(s))),stride=16,maxN=width*18,curr=new Uint32Array(width*stride),next=new Uint32Array(maxN*stride),link=new Int32Array(maxN),heads=new Int32Array(512),tails=new Int32Array(512),counts=new Uint32Array(512),hn=1<<Math.ceil(Math.log2(maxN*2)),stamp=new Uint32Array(hn),hashes=new Uint32Array(hn),mask=hn-1,generation=0,home=face(solved());
+function symBeam(s,inc,width=24000,firstOmittedFace=3,rootAxis=-1){if(inc.length<=14)return inc;let best=inc,root=coordAxis(s),r2=coord(rotate(s)),r3=coord(rotate(rotate(s))),stride=16,maxN=width*18,curr=new Uint32Array(width*stride),next=new Uint32Array(width*stride),link=new Int32Array(width),prev=new Int32Array(width),heads=new Int32Array(512),tails=new Int32Array(512),counts=new Uint32Array(512),hn=1<<Math.ceil(Math.log2(maxN*2)),stamp=new Uint32Array(hn),hashes=new Uint32Array(hn),mask=hn-1,generation=0,home=face(solved());
  function decode(a,b,n){let out=[];for(let i=0;i<n;i++)out.push(((i<6?a:b)>>>((i%6)*5))&31);return out;}
  function check(p){p=simplify(p);if(p.length>=best.length)return;let x=s;for(let m of p)x=apply(x,m);if(face(x)===home)best=p;}
  // Search from the original and inverse states. Every viable reverse match is verified.
  for(let rev=0;rev<2;rev++){
   let start=rev?invert(s):s;root=coordAxis(start);r2=coord(rotate(start));r3=coord(rotate(rotate(start)));curr.set(root.concat(r2.slice(0,3),r3.slice(0,3),[0,0,255]));let cnt=1;
-  for(let depth=1;depth<=Math.min(11,best.length-1);depth++){
+  for(let depth=1;depth<=Math.min(11,best.length-8);depth++){
    generation++;heads.fill(-1);tails.fill(-1);counts.fill(0);let nn=0,kept=0,cut=511,shift=((depth-1)%6)*5,rem=best.length-depth-1;
    for(let i=0;i<cnt;i++){let j=i*stride,t=curr[j],e=curr[j+1],z=curr[j+2],c=curr[j+3],a=curr[j+4],b=curr[j+5],g=curr[j+6],u=curr[j+7],v=curr[j+8],w=curr[j+9],x=curr[j+10],y=curr[j+11],l=curr[j+12],p0=curr[j+13],p1=curr[j+14],last=curr[j+15];let ti=t*18,ei=e*18,zi=z*18,ci=c*18,ai=a*18,bi=b*18,gi=g*18,ui=u*18,vi=v*18,wi=w*18,xi=x*18,yi=y*18,li=l*18;
     for(let m=0;m<18;m++){let f=m/3|0;if(skip(f,last)||depth===1&&(f===firstOmittedFace||rootAxis>=0&&f%3!==rootAxis))continue;let tt=T[ti+m],ee=E[ei+m],zz=S[zi+m],cc=C18[ci+m],hc=ch(cc,tt);if(hc>rem)continue;let h=gh(tt,ee,zz);if(h>rem)continue;let m2=rotm[m],uu=T[ui+m2],vv=E[vi+m2],ww=S[wi+m2],h2=gh(uu,vv,ww);if(h2>rem)continue;let m3=rotm2[m],xx=T[xi+m3],yy=E[yi+m3],ll=S[li+m3],h3=gh(xx,yy,ll);if(h3>rem)continue;let aa=E4[ai+m],bb=E4[bi+m],gg=E4[gi+m],ha=e4h(0,aa,ee),hb=e4h(1,bb,ee),hg=e4h(2,gg,ee),mx=Math.max(h,h2,h3,hc,ha,hb,hg);if(mx>rem)continue;
      let q0=p0,q1=p1;if(depth<=6)q0|=m<<shift;else q1|=m<<shift;
      if(mx<=7){let tail=symTail(cc,tt,ee,aa,bb,gg,Math.min(7,rem));if(tail){let p=decode(q0,q1,depth).concat(tail);check(rev?p.reverse().map(inv):p);continue;}}
-     if(depth>=Math.min(11,best.length-1))continue;let val=5*mx+2*(h+h2+h3)+3*hc+ha+hb+hg;if(val>cut||counts[val]>=width)continue;let hash=(Math.imul(cc*2187+tt,0x9e3779b1)^Math.imul(ee,0x85ebca6b)^Math.imul(aa,0xc2b2ae35)^Math.imul(bb,0x27d4eb2f)^Math.imul(gg,0x165667b1))>>>0,k=hash&mask;while(stamp[k]===generation&&hashes[k]!==hash)k=(k+1)&mask;if(stamp[k]===generation)continue;stamp[k]=generation;hashes[k]=hash;
-     let ix=nn++,o=ix*stride;next[o]=tt;next[o+1]=ee;next[o+2]=zz;next[o+3]=cc;next[o+4]=aa;next[o+5]=bb;next[o+6]=gg;next[o+7]=uu;next[o+8]=vv;next[o+9]=ww;next[o+10]=xx;next[o+11]=yy;next[o+12]=ll;next[o+13]=q0;next[o+14]=q1;next[o+15]=f;link[ix]=-1;if(heads[val]===-1)heads[val]=ix;else link[tails[val]]=ix;tails[val]=ix;counts[val]++;if(val<=cut){kept++;while(cut>0&&kept-counts[cut]>=width){kept-=counts[cut];cut--;}}
+     if(depth>=Math.min(11,best.length-8))continue;let val=5*mx+2*(h+h2+h3)+3*hc+ha+hb+hg;if(kept>=width&&val>=cut)continue;let hash=(Math.imul(cc*2187+tt,0x9e3779b1)^Math.imul(ee,0x85ebca6b)^Math.imul(aa,0xc2b2ae35)^Math.imul(bb,0x27d4eb2f)^Math.imul(gg,0x165667b1))>>>0,k=hash&mask;while(stamp[k]===generation&&hashes[k]!==hash)k=(k+1)&mask;if(stamp[k]===generation)continue;stamp[k]=generation;hashes[k]=hash;
+     let ix;if(kept<width){ix=kept++;}else{ix=tails[cut];let p=prev[ix];tails[cut]=p;if(p<0)heads[cut]=-1;else link[p]=-1;counts[cut]--;}let o=ix*stride;next[o]=tt;next[o+1]=ee;next[o+2]=zz;next[o+3]=cc;next[o+4]=aa;next[o+5]=bb;next[o+6]=gg;next[o+7]=uu;next[o+8]=vv;next[o+9]=ww;next[o+10]=xx;next[o+11]=yy;next[o+12]=ll;next[o+13]=q0;next[o+14]=q1;next[o+15]=f;link[ix]=-1;prev[ix]=tails[val];if(heads[val]===-1)heads[val]=ix;else link[tails[val]]=ix;tails[val]=ix;counts[val]++;if(kept===width){while(cut>val&&!counts[cut])cut--;}
     }
    }
    cnt=0;for(let h=0;h<512&&cnt<width;h++)for(let k=heads[h];k!==-1&&cnt<width;k=link[k])curr.set(next.subarray(k*stride,(k+1)*stride),cnt++*stride);if(!cnt||best.length<=14)break;
@@ -229,20 +232,20 @@ function jointNext(x,m,k){let mm=jMove[k*18+m];return jcMove[(x/JNE|0)*18+mm]*JN
 
 // The joint-pattern portfolio deliberately omits D at its root, while the
 // existing V9 all-opening search is retained. This is not an input-specific rule.
-function jointBeam(s,inc,width=24000){if(inc.length<=14)return inc;let best=inc,root=coordAxis(s),r2=coord(rotate(s)),r3=coord(rotate(rotate(s))),stride=20,maxN=width*18,curr=new Uint32Array(width*stride),next=new Uint32Array(maxN*stride),link=new Int32Array(maxN),heads=new Int32Array(512),tails=new Int32Array(512),counts=new Uint32Array(512),hn=1<<Math.ceil(Math.log2(maxN*2)),stamp=new Uint32Array(hn),hashes=new Uint32Array(hn),mask=hn-1,generation=0,home=face(solved());
+function jointBeam(s,inc,width=24000){if(inc.length<=14)return inc;let best=inc,root=coordAxis(s),r2=coord(rotate(s)),r3=coord(rotate(rotate(s))),stride=20,maxN=width*18,curr=new Uint32Array(width*stride),next=new Uint32Array(width*stride),link=new Int32Array(width),prev=new Int32Array(width),heads=new Int32Array(512),tails=new Int32Array(512),counts=new Uint32Array(512),hn=1<<Math.ceil(Math.log2(maxN*2)),stamp=new Uint32Array(hn),hashes=new Uint32Array(hn),mask=hn-1,generation=0,home=face(solved());
  function decode(a,b,n){let out=[];for(let i=0;i<n;i++)out.push(((i<6?a:b)>>>((i%6)*5))&31);return out;}
  function check(p){p=simplify(p);if(p.length>=best.length)return;let x=s;for(let m of p)x=apply(x,m);if(face(x)===home)best=p;}
  // Search from the original and inverse states. Every viable reverse match is verified.
  for(let rev=0;rev<2;rev++){
   let start=rev?invert(s):s;root=coordAxis(start);r2=coord(rotate(start));r3=coord(rotate(rotate(start)));curr.set(root.concat(r2.slice(0,3),r3.slice(0,3),[0,0,255],jSym.map(r=>jointCoord(start,r))));let cnt=1;
-  for(let depth=1;depth<=Math.min(11,best.length-1);depth++){
+  for(let depth=1;depth<=Math.min(11,best.length-8);depth++){
    generation++;heads.fill(-1);tails.fill(-1);counts.fill(0);let nn=0,kept=0,cut=511,shift=((depth-1)%6)*5,rem=best.length-depth-1;
    for(let i=0;i<cnt;i++){let j=i*stride,t=curr[j],e=curr[j+1],z=curr[j+2],c=curr[j+3],a=curr[j+4],b=curr[j+5],g=curr[j+6],u=curr[j+7],v=curr[j+8],w=curr[j+9],x=curr[j+10],y=curr[j+11],l=curr[j+12],p0=curr[j+13],p1=curr[j+14],last=curr[j+15],j0=curr[j+16],j1=curr[j+17],j2=curr[j+18],j3=curr[j+19];let ti=t*18,ei=e*18,zi=z*18,ci=c*18,ai=a*18,bi=b*18,gi=g*18,ui=u*18,vi=v*18,wi=w*18,xi=x*18,yi=y*18,li=l*18;
     for(let m=0;m<18;m++){let f=m/3|0;if(skip(f,last)||depth===1&&f===3)continue;let tt=T[ti+m],ee=E[ei+m],zz=S[zi+m],cc=C18[ci+m],hc=ch(cc,tt);if(hc>rem)continue;let h=gh(tt,ee,zz);if(h>rem)continue;let m2=rotm[m],uu=T[ui+m2],vv=E[vi+m2],ww=S[wi+m2],h2=gh(uu,vv,ww);if(h2>rem)continue;let m3=rotm2[m],xx=T[xi+m3],yy=E[yi+m3],ll=S[li+m3],h3=gh(xx,yy,ll);if(h3>rem)continue;let aa=E4[ai+m],bb=E4[bi+m],gg=E4[gi+m],ha=e4h(0,aa,ee),hb=e4h(1,bb,ee),hg=e4h(2,gg,ee),mx=Math.max(h,h2,h3,hc,ha,hb,hg);if(mx>rem)continue;let k0=jointNext(j0,m,0),k1=jointNext(j1,m,1),k2=jointNext(j2,m,2),k3=jointNext(j3,m,3),d0=jointD[k0],d1=jointD[k1],d2=jointD[k2],d3=jointD[k3];mx=Math.max(mx,d0,d1,d2,d3);if(mx>rem)continue;
      let q0=p0,q1=p1;if(depth<=6)q0|=m<<shift;else q1|=m<<shift;
      if(mx<=7){let tail=symTail(cc,tt,ee,aa,bb,gg,Math.min(7,rem));if(tail){let p=decode(q0,q1,depth).concat(tail);check(rev?p.reverse().map(inv):p);continue;}}
-     if(depth>=Math.min(11,best.length-1))continue;let val=5*mx+2*(h+h2+h3)+3*hc+ha+hb+hg+2*(d0+d1+d2+d3);if(val>cut||counts[val]>=width)continue;let hash=(Math.imul(cc*2187+tt,0x9e3779b1)^Math.imul(ee,0x85ebca6b)^Math.imul(aa,0xc2b2ae35)^Math.imul(bb,0x27d4eb2f)^Math.imul(gg,0x165667b1))>>>0,k=hash&mask;while(stamp[k]===generation&&hashes[k]!==hash)k=(k+1)&mask;if(stamp[k]===generation)continue;stamp[k]=generation;hashes[k]=hash;
-     let ix=nn++,o=ix*stride;next[o]=tt;next[o+1]=ee;next[o+2]=zz;next[o+3]=cc;next[o+4]=aa;next[o+5]=bb;next[o+6]=gg;next[o+7]=uu;next[o+8]=vv;next[o+9]=ww;next[o+10]=xx;next[o+11]=yy;next[o+12]=ll;next[o+13]=q0;next[o+14]=q1;next[o+15]=f;next[o+16]=k0;next[o+17]=k1;next[o+18]=k2;next[o+19]=k3;link[ix]=-1;if(heads[val]===-1)heads[val]=ix;else link[tails[val]]=ix;tails[val]=ix;counts[val]++;if(val<=cut){kept++;while(cut>0&&kept-counts[cut]>=width){kept-=counts[cut];cut--;}}
+     if(depth>=Math.min(11,best.length-8))continue;let val=5*mx+2*(h+h2+h3)+3*hc+ha+hb+hg+2*(d0+d1+d2+d3);if(kept>=width&&val>=cut)continue;let hash=(Math.imul(cc*2187+tt,0x9e3779b1)^Math.imul(ee,0x85ebca6b)^Math.imul(aa,0xc2b2ae35)^Math.imul(bb,0x27d4eb2f)^Math.imul(gg,0x165667b1))>>>0,k=hash&mask;while(stamp[k]===generation&&hashes[k]!==hash)k=(k+1)&mask;if(stamp[k]===generation)continue;stamp[k]=generation;hashes[k]=hash;
+     let ix;if(kept<width){ix=kept++;}else{ix=tails[cut];let p=prev[ix];tails[cut]=p;if(p<0)heads[cut]=-1;else link[p]=-1;counts[cut]--;}let o=ix*stride;next[o]=tt;next[o+1]=ee;next[o+2]=zz;next[o+3]=cc;next[o+4]=aa;next[o+5]=bb;next[o+6]=gg;next[o+7]=uu;next[o+8]=vv;next[o+9]=ww;next[o+10]=xx;next[o+11]=yy;next[o+12]=ll;next[o+13]=q0;next[o+14]=q1;next[o+15]=f;next[o+16]=k0;next[o+17]=k1;next[o+18]=k2;next[o+19]=k3;link[ix]=-1;prev[ix]=tails[val];if(heads[val]===-1)heads[val]=ix;else link[tails[val]]=ix;tails[val]=ix;counts[val]++;if(kept===width){while(cut>val&&!counts[cut])cut--;}
     }
    }
    cnt=0;for(let h=0;h<512&&cnt<width;h++)for(let k=heads[h];k!==-1&&cnt<width;k=link[k])curr.set(next.subarray(k*stride,(k+1)*stride),cnt++*stride);if(!cnt||best.length<=14)break;
@@ -250,6 +253,139 @@ function jointBeam(s,inc,width=24000){if(inc.length<=14)return inc;let best=inc,
  }
  return best;
 }
+
+function strataBeam(s,inc,width=12000,mode=0,groupsN=18){if(inc.length<=14)return inc;let quota=Math.floor(width/groupsN);let best=inc,root=coordAxis(s),r2=coord(rotate(s)),r3=coord(rotate(rotate(s))),stride=21,maxN=width*18,curr=new Uint32Array(width*stride),next=new Uint32Array(width*stride),link=new Int32Array(width),prev=new Int32Array(width),heads=new Int32Array(512*groupsN),tails=new Int32Array(512*groupsN),counts=new Uint32Array(512*groupsN),cutoffs=new Int32Array(groupsN),kepts=new Int32Array(groupsN),hn=1<<Math.ceil(Math.log2(maxN*2)),stamp=new Uint32Array(hn),hashes=new Uint32Array(hn),mask=hn-1,generation=0,home=face(solved());
+ function decode(a,b,n){let out=[];for(let i=0;i<n;i++)out.push(((i<6?a:b)>>>((i%6)*5))&31);return out;}
+ function check(p){p=simplify(p);if(p.length>=best.length)return;let x=s;for(let m of p)x=apply(x,m);if(face(x)===home)best=p;}
+ // Search from the original and inverse states. Every viable reverse match is verified.
+ for(let rev=0;rev<2;rev++){
+  let start=rev?invert(s):s;root=coordAxis(start);r2=coord(rotate(start));r3=coord(rotate(rotate(start)));curr.set(root.concat(r2.slice(0,3),r3.slice(0,3),[0,0,255],jSym.map(r=>jointCoord(start,r)),[0]));let cnt=1;
+  for(let depth=1;depth<=Math.min(11,best.length-8);depth++){
+   generation++;heads.fill(-1);tails.fill(-1);counts.fill(0);cutoffs.fill(511);kepts.fill(0);let nn=0,shift=((depth-1)%6)*5,rem=best.length-depth-1;
+   for(let i=0;i<cnt;i++){let j=i*stride,t=curr[j],e=curr[j+1],z=curr[j+2],c=curr[j+3],a=curr[j+4],b=curr[j+5],g=curr[j+6],u=curr[j+7],v=curr[j+8],w=curr[j+9],x=curr[j+10],y=curr[j+11],l=curr[j+12],p0=curr[j+13],p1=curr[j+14],last=curr[j+15],j0=curr[j+16],j1=curr[j+17],j2=curr[j+18],j3=curr[j+19],history=curr[j+20];let ti=t*18,ei=e*18,zi=z*18,ci=c*18,ai=a*18,bi=b*18,gi=g*18,ui=u*18,vi=v*18,wi=w*18,xi=x*18,yi=y*18,li=l*18;
+    for(let m=0;m<18;m++){let f=m/3|0;if(skip(f,last))continue;let tt=T[ti+m],ee=E[ei+m],zz=S[zi+m],cc=C18[ci+m],hc=ch(cc,tt);if(hc>rem)continue;let h=gh(tt,ee,zz);if(h>rem)continue;let m2=rotm[m],uu=T[ui+m2],vv=E[vi+m2],ww=S[wi+m2],h2=gh(uu,vv,ww);if(h2>rem)continue;let m3=rotm2[m],xx=T[xi+m3],yy=E[yi+m3],ll=S[li+m3],h3=gh(xx,yy,ll);if(h3>rem)continue;let aa=E4[ai+m],bb=E4[bi+m],gg=E4[gi+m],ha=e4h(0,aa,ee),hb=e4h(1,bb,ee),hg=e4h(2,gg,ee),mx=Math.max(h,h2,h3,hc,ha,hb,hg);if(mx>rem)continue;let k0=jointNext(j0,m,0),k1=jointNext(j1,m,1),k2=jointNext(j2,m,2),k3=jointNext(j3,m,3),d0=jointD[k0],d1=jointD[k1],d2=jointD[k2],d3=jointD[k3];mx=Math.max(mx,d0,d1,d2,d3);if(mx>rem)continue;
+     let q0=p0,q1=p1;if(depth<=6)q0|=m<<shift;else q1|=m<<shift;
+     if(mx<=7){let tail=symTail(cc,tt,ee,aa,bb,gg,Math.min(7,rem));if(tail){let p=decode(q0,q1,depth).concat(tail);check(rev?p.reverse().map(inv):p);continue;}}
+     if(depth>=Math.min(11,best.length-8))continue;let hs=h+h2+h3,es=ha+hb+hg,js=d0+d1+d2+d3,base=5*mx+2*hs+3*hc+es+2*js, hist=history+base;
+     let val=mode===0?base:mode===1?(3*mx+hs+2*hc+es+4*js):mode===2?(6*mx+4*hs+hc+2*es+js):mode===3?(base+(hist/(depth*3)|0)):mode===4?(base+((Math.imul(cc+tt,17)^Math.imul(ee+aa,251)^bb^gg)>>>0)%7):mode===5?(5*mx+2*hs+3*hc+es+2*js+Math.max(h,h2,h3)-Math.min(h,h2,h3)):base;let first=q0&31,group=groupsN===18?first:groupsN===6?first/3|0:groupsN===9?first%9:groupsN===54?first*3+((depth>=2?(q0>>>5&31)/3|0:0)%3):groupsN===36?(first/3|0)*6+(depth>=2?(q0>>>5&31)/3|0:0):groupsN===108?first*6+(depth>=2?(q0>>>5&31)/3|0:0):((first/3|0)*3+((depth>=2?q0>>>5&31:0)%3))%groupsN,off=group*512,vi2=off+val;if(kepts[group]>=quota&&val>=cutoffs[group])continue;let hash=(Math.imul(cc*2187+tt,0x9e3779b1)^Math.imul(ee,0x85ebca6b)^Math.imul(aa,0xc2b2ae35)^Math.imul(bb,0x27d4eb2f)^Math.imul(gg,0x165667b1)^Math.imul(group,0x27d4eb2f))>>>0,k=hash&mask;while(stamp[k]===generation&&hashes[k]!==hash)k=(k+1)&mask;if(stamp[k]===generation)continue;stamp[k]=generation;hashes[k]=hash;
+     let ix;if(kepts[group]<quota){ix=group*quota+kepts[group]++;}else{let worst=off+cutoffs[group];ix=tails[worst];let p=prev[ix];tails[worst]=p;if(p<0)heads[worst]=-1;else link[p]=-1;counts[worst]--;}let o=ix*stride;next[o]=tt;next[o+1]=ee;next[o+2]=zz;next[o+3]=cc;next[o+4]=aa;next[o+5]=bb;next[o+6]=gg;next[o+7]=uu;next[o+8]=vv;next[o+9]=ww;next[o+10]=xx;next[o+11]=yy;next[o+12]=ll;next[o+13]=q0;next[o+14]=q1;next[o+15]=f;next[o+16]=k0;next[o+17]=k1;next[o+18]=k2;next[o+19]=k3;next[o+20]=hist;link[ix]=-1;prev[ix]=tails[vi2];if(heads[vi2]===-1)heads[vi2]=ix;else link[tails[vi2]]=ix;tails[vi2]=ix;counts[vi2]++;if(kepts[group]===quota){let cut=cutoffs[group];while(cut>val&&!counts[off+cut])cut--;cutoffs[group]=cut;}
+    }
+   }
+   cnt=0;for(let group=0;group<groupsN;group++){let keep=0;for(let h=0;h<512&&keep<quota;h++)for(let k=heads[group*512+h];k!==-1&&keep<quota;k=link[k]){curr.set(next.subarray(k*stride,(k+1)*stride),cnt++*stride);keep++;}}if(!cnt||best.length<=14)break;
+  }
+ }
+ return best;
+}
+
+// Three edge slice groups (unlabelled within each group) and all edge flips.
+// Exact distances in the symmetry quotient; orientation transform depends only on slice group.
+const EJNE=34650;
+let ejMap,ejMask,ejKey,ejRot,ejDelta,ejD,ejMove;
+function initEJ(){
+ ejMask=new Uint16Array(11880);for(let i=0;i<11880;i++){let a=unrank4(i);ejMask[i]=a.reduce((x,v)=>x|(1<<v),0);}
+ let mask0=groups[0].reduce((x,v)=>x|(1<<v),0),mask1=groups[1].reduce((x,v)=>x|(1<<v),0),a0=[mask0],a1=[mask1];ejMap=new Uint16Array(495*4096);ejMap.fill(65535);
+ for(let a of masks)for(let b of masks)if(!(a&b)&&!(a===mask0&&b===mask1)){a0.push(a);a1.push(b);}for(let i=0;i<EJNE;i++)ejMap[mi[a0[i]]*4096+a1[i]]=i;
+ let em=new Uint16Array(495*18),es=new Uint16Array(495*48),delta=new Uint16Array(495*48*3);
+ for(let i=0;i<495;i++){let v=masks[i];for(let m=0;m<18;m++){let q=0;for(let j=0;j<12;j++)if(v>>moves[m][2][j]&1)q|=1<<j;em[i*18+m]=q;}for(let r=0;r<48;r++){let q=0,b=0;for(let j=0;j<12;j++)if(v>>j&1){let pos=sym[r].ep[j];q|=1<<pos;if(pos<11)b|=1<<(10-pos);}es[r*495+i]=q;for(let g=0;g<3;g++)delta[(r*3+g)*495+i]=sym[r].eo[groups[g][0]]?b:0;}}
+ ejRot=new Uint16Array(EJNE*48);ejDelta=new Uint16Array(ejRot.length);ejMove=new Uint16Array(EJNE*18);
+ for(let i=0;i<EJNE;i++){let ai=mi[a0[i]],bi=mi[a1[i]],gi=mi[4095^(a0[i]|a1[i])];for(let m=0;m<18;m++){let a=em[ai*18+m],b=em[bi*18+m];ejMove[i*18+m]=ejMap[mi[a]*4096+b];}for(let r=0;r<48;r++){let q=[0,0,0],j=r*495,k=r*3;q[symGroup[k]]=es[j+ai];q[symGroup[k+1]]=es[j+bi];q[symGroup[k+2]]=es[j+gi];ejRot[r*EJNE+i]=ejMap[mi[q[0]]*4096+q[1]];ejDelta[r*EJNE+i]=delta[k*495+ai]^delta[(k+1)*495+bi]^delta[(k+2)*495+gi];}}
+ let cl=new Uint16Array(EJNE);cl.fill(65535);let norm=new Uint8Array(EJNE),reps=[],stabs=[];
+ for(let i=0;i<EJNE;i++){if(cl[i]!==65535)continue;let k=reps.length;reps.push(i);for(let r=0;r<48;r++){let j=ejRot[r*EJNE+i];if(j===i&&r)(stabs[k]??=[]).push(r);if(cl[j]===65535){cl[j]=k;norm[j]=invsym[r];}}}
+ let n=reps.length;ejKey=new Uint32Array(EJNE);for(let i=0;i<EJNE;i++)ejKey[i]=(cl[i]<<6)|norm[i];let mc=new Uint16Array(n*18),mr=new Uint8Array(n*18),md=new Uint16Array(n*18);for(let c=0;c<n;c++)for(let m=0;m<18;m++){let y=ejMove[reps[c]*18+m],r=norm[y],i=c*18+m;mc[i]=cl[y];mr[i]=r;md[i]=ejDelta[r*EJNE+y];}
+ let d=new Uint8Array(n*2048);d.fill(255);let queue=new Uint32Array(d.length),end=0;
+ function put(c,e,v){let i=c*2048+e;if(d[i]!==255)return;d[i]=v;queue[end++]=i;let ss=stabs[c];if(ss)for(let r of ss){let ee=symERot[r*2048+e]^ejDelta[r*EJNE+reps[c]],j=c*2048+ee;if(d[j]===255){d[j]=v;queue[end++]=j;}}}
+ put(0,0,0);for(let h=0;h<end;h++){let x=queue[h],c=x>>>11,e=x&2047,v=d[x]+1;for(let m=0;m<18;m++){let i=c*18+m,ee=symERot[mr[i]*2048+E[e*18+m]]^md[i];if(d[mc[i]*2048+ee]===255)put(mc[i],ee,v);}}
+ if(end!==d.length)throw Error('edge joint incomplete '+end+'/'+d.length);ejD=d;console.error('edge joint entries',end,'classes',n,'max',d[queue[end-1]]);
+ let x=solved();for(let k=0;k<100;k++){x=apply(x,(k*k+7*k+11)%18);let [t,e,z,c,a,b,g]=coordAxis(x),h=ejH(a,b,e);for(let r=0;r<48;r++){let q=transformEdge(r,e,a,b,g);if(ejH(q[1],q[2],q[0])!==h)throw Error('edge joint sym');}for(let m=0;m<18;m++){let y=coordAxis(apply(x,m));if(Math.abs(h-ejH(y[4],y[5],y[1]))>1)throw Error('edge joint consistency');}}
+}
+function ejH(a,b,e){let x=ejMap[mi[ejMask[a]]*4096+ejMask[b]],k=ejKey[x],r=k&63;return ejD[(k>>>6)*2048+(symERot[r*2048+e]^ejDelta[r*EJNE+x])];}
+
+
+// Exact full edge permutation database, with the four equatorial edges
+// normalized under their 16-element spatial symmetry group. The other eight
+// edges use two 4-of-8 placement ranks, avoiding 12! raw transition tables.
+let epD,epClass,epNorm,epRep,epMask,epSmall,epOrder,epMaps,epMC,epMA,epMB,epSW,epOrd,epBDecode;
+const EPCAP=7;
+function r48(a,b,c,d){return (((a*7+b-(b>a?1:0))*6+c-(c>a?1:0)-(c>b?1:0))*5+d-(d>a?1:0)-(d>b?1:0)-(d>c?1:0));}
+function initEP(){
+ const syms=[];for(let r=0;r<48;r++)if(symGroup[r*3+2]===2)syms.push(r);if(syms.length!==16)throw Error('EP sym count');
+ epClass=new Uint16Array(11880);epClass.fill(65535);epNorm=new Uint8Array(11880);epRep=[];let stabs=[];
+ // Make the solved slice the first representative.
+ let home=rank4(groups[2]),seq=[home];for(let g=0;g<11880;g++)if(g!==home)seq.push(g);
+ for(let g of seq){if(epClass[g]!==65535)continue;let cl=epRep.length;epRep.push(g);for(let r of syms){let q=symRank[(r*3+2)*11880+g];if(q===g&&r)(stabs[cl]??=[]).push(r);if(epClass[q]===65535){epClass[q]=cl;epNorm[q]=invsym[r];}}}
+ let num=epRep.length,N=num*40320;epMask=new Uint16Array(11880);epOrder=new Uint8Array(11880);for(let a=0;a<11880;a++){let q=unrank4(a);epMask[a]=q.reduce((x,v)=>x|(1<<v),0);epOrder[a]=rank(q);}
+ // Rank of a four-element placement among eight positions, and the matching
+ // 4-of-8 rank for the other group given its internal ordering.
+ let pos=new Uint8Array(1680*4),ord=new Uint8Array(1680),bDecode=new Uint16Array(40320),perms=Array.from({length:24},(_,i)=>unrank(i,4));
+ for(let a=0;a<8;a++)for(let b=0;b<8;b++)if(b!==a)for(let c=0;c<8;c++)if(c!==a&&c!==b)for(let d=0;d<8;d++)if(d!==a&&d!==b&&d!==c){let k=r48(a,b,c,d),q=[a,b,c,d];pos.set(q,k*4);ord[k]=rank(q);let rem=id(8).filter(i=>!q.includes(i));for(let i=0;i<24;i++){let v=perms[i].map(j=>rem[j]);bDecode[k*24+i]=r48(...v);}}
+ // A compressed coordinate transform for each unique induced position and label permutation.
+ let maps=[],mapId=new Map();function transformMap(pp,lp){let key=pp.join('')+'/'+lp.join('');if(mapId.has(key))return mapId.get(key);let ix=maps.length,t=new Uint16Array(1680);for(let a=0;a<1680;a++){let q=[];for(let j=0;j<4;j++)q[lp[j]]=pp[pos[a*4+j]];t[a]=r48(...q);}maps.push(t);mapId.set(key,ix);return ix;}
+ let moveDest=moves.map(m=>id(12).map(i=>m[2].indexOf(i)));
+ function trans(g,m,r,out){let old=id(12).filter(i=>!(epMask[g]>>i&1)),dest=id(12).filter(i=>!(epMask[out]>>i&1)),pp=old.map(i=>dest.indexOf(sym[r].ep[m<0?i:moveDest[m][i]]));if(pp.some(i=>i<0))throw Error('EP transform pos');let a=symGroup[r*3],b=symGroup[r*3+1],am=groups[0].map(i=>groups[a].indexOf(sym[r].ep[i])),bm=groups[1].map(i=>groups[b].indexOf(sym[r].ep[i]));return [transformMap(pp,am),transformMap(pp,bm),a];}
+ let mc=new Uint32Array(num*18),ma=new Uint16Array(mc.length),mb=new Uint16Array(mc.length),sw=new Uint8Array(mc.length),st=[];
+ for(let cl=0;cl<num;cl++){let g=epRep[cl];for(let m=0;m<18;m++){let q=E4[g*18+m],k=epClass[q],r=epNorm[q],i=cl*18+m,[a,b,x]=trans(g,m,r,epRep[k]);mc[i]=k*40320;ma[i]=a;mb[i]=b;sw[i]=x;}if(stabs[cl])st[cl]=stabs[cl].map(r=>trans(g,-1,r,g));}
+ // Lookup from physical coordinates to compressed a rank; b's order is independent of the other occupied positions.
+ epSmall=new Uint16Array(495*11880);epSmall.fill(65535);for(let z=0;z<495;z++){let mask=masks[z];for(let a=0;a<11880;a++){if(epMask[a]&mask)continue;let i=a*4,x=e4pos[i],y=e4pos[i+1],v=e4pos[i+2],w=e4pos[i+3];epSmall[z*11880+a]=r48(x-pc12[mask&((1<<x)-1)],y-pc12[mask&((1<<y)-1)],v-pc12[mask&((1<<v)-1)],w-pc12[mask&((1<<w)-1)]);}}
+ function coordEP(a,b,g){let cl=epClass[g],r=epNorm[g],k=r*3,aa=symRank[k*11880+a],bb=symRank[(k+1)*11880+b];if(symGroup[k]){let q=aa;aa=bb;bb=q;}let ar=epSmall[mi[epMask[epRep[cl]]]*11880+aa],bo=epOrder[bb];return cl*40320+ar*24+bo;}
+ // Validate transitions on actual states before constructing the distance table.
+ let x=solved();for(let k=0;k<500;k++){x=apply(x,(k*k+7*k+11)%18);let q=coordAxis(x),ix=coordEP(q[4],q[5],q[6]),cl=ix/40320|0,local=ix%40320,ar=local/24|0,br=bDecode[local],r=epNorm[q[6]];for(let m=0;m<18;m++){let mm=symMoves[r*18+m],i=cl*18+mm,aa=maps[ma[i]][ar],bb=maps[mb[i]][br],next=mc[i]+(sw[i]?bb*24+ord[aa]:aa*24+ord[bb]);let y=coordAxis(apply(x,m)),expected=coordEP(y[4],y[5],y[6]);if(next!==expected){let ec=expected/40320|0,l=expected%40320,found=false;for(let [am,bm,s] of st[ec]||[]){let a=maps[am][l/24|0],b=maps[bm][bDecode[l]],z=ec*40320+(s?b*24+ord[a]:a*24+ord[b]);if(z===next){found=true;break;}}if(!found)throw Error('EP transition '+next+' '+expected);}}}
+ epD=new Uint8Array(Math.ceil(N/2));let queue=new Uint32Array(Math.min(N,7000000)),end=0,count=0;
+ function get(i){return epD[i>>>1]>>>((i&1)*4)&15;}function set(i,v){epD[i>>>1]|=v<<((i&1)*4);}function put(base,local,v){let i=base+local;if(get(i))return;set(i,v);count++;if(v<=EPCAP){if(end>=queue.length)throw Error('EP queue');queue[end++]=i;}let ss=st[base/40320|0];if(ss){let a=local/24|0,b=bDecode[local];for(let [am,bm,s] of ss){let aa=maps[am][a],bb=maps[bm][b],j=base+(s?bb*24+ord[aa]:aa*24+ord[bb]);if(!get(j)){set(j,v);count++;if(v<=EPCAP){if(end>=queue.length)throw Error('EP queue');queue[end++]=j;}}}}}
+ let hx=coordAxis(solved()),root=coordEP(hx[4],hx[5],hx[6]);put(0,root,1);for(let h=0;h<end;h++){let x=queue[h],v=get(x)+1,ci=(x/40320|0)*18,local=x%40320,a=local/24|0,b=bDecode[local];for(let m=0;m<18;m++){let i=ci+m,aa=maps[ma[i]][a],bb=maps[mb[i]][b],l=sw[i]?bb*24+ord[aa]:aa*24+ord[bb];if(!get(mc[i]+l))put(mc[i],l,v);}}
+ for(let depth=9;depth<=EPCAP&&count<N;depth++){let v=depth+1,prev=count;for(let c=0;c<num;c++){let base=c*40320,ci=c*18;for(let l=0;l<40320;l++){let x=base+l;if(get(x))continue;let a=l/24|0,b=bDecode[l];for(let m=0;m<18;m++){let i=ci+m,aa=maps[ma[i]][a],bb=maps[mb[i]][b],y=mc[i]+(sw[i]?bb*24+ord[aa]:aa*24+ord[bb]),d=get(y);if(d&&d<v){set(x,v);count++;break;}}}}console.error('EP scan',depth,count,count-prev);}
+ epMaps=maps;epMC=mc;epMA=ma;epMB=mb;epSW=sw;epOrd=ord;epBDecode=bDecode;console.error('EP table',N,'populated',count,'classes',num,'maps',maps.length,'root',root);
+ let u=solved();for(let k=0;k<200;k++){u=apply(u,(k*k+13*k+7)%18);let q=coordAxis(u),h=epH(q[4],q[5],q[6]);for(let m=0;m<18;m++){let v=coordAxis(apply(u,m));if(Math.abs(h-epH(v[4],v[5],v[6]))>1)throw Error('EP consistency');}for(let r of syms){let v=transformEdge(r,q[1],q[4],q[5],q[6]);if(h!==epH(v[1],v[2],v[3]))throw Error('EP symmetry');}}
+}
+function epH(a,b,g,rem=99){let cl=epClass[g],r=epNorm[g],k=r*3,aa=symRank[k*11880+a],bb=symRank[(k+1)*11880+b];if(symGroup[k]){let q=aa;aa=bb;bb=q;}let x=cl*40320+epSmall[mi[epMask[epRep[cl]]]*11880+aa]*24+epOrder[bb];let v=epD[x>>>1]>>>((x&1)*4)&15;if(v)return v-1;if(rem<=7)return 8;let i0=cl*18,l=x-cl*40320,ar=l/24|0,br=epBDecode[l];v=10;for(let m=0;m<18;m++){let i=i0+m,aa=epMaps[epMA[i]][ar],bb=epMaps[epMB[i]][br],y=epMC[i]+(epSW[i]?bb*24+epOrd[aa]:aa*24+epOrd[bb]),d=epD[y>>>1]>>>((y&1)*4)&15;if(d&&d<=8){v=9;break;}}epD[x>>>1]|=v<<((x&1)*4);return v-1;}
+
+function ejBeam(s,inc,width=12000,mode=0,groupsN=18){if(inc.length<=14)return inc;let quota=Math.floor(width/groupsN);let best=inc,root=coordAxis(s),r2=coord(rotate(s)),r3=coord(rotate(rotate(s))),stride=21,maxN=width*18,curr=new Uint32Array(width*stride),next=new Uint32Array(maxN*stride),link=new Int32Array(maxN),heads=new Int32Array(512*groupsN),tails=new Int32Array(512*groupsN),counts=new Uint32Array(512*groupsN),cutoffs=new Int32Array(groupsN),kepts=new Int32Array(groupsN),hn=1<<Math.ceil(Math.log2(maxN*2)),stamp=new Uint32Array(hn),hashes=new Uint32Array(hn),mask=hn-1,generation=0,home=face(solved());
+ function decode(a,b,n){let out=[];for(let i=0;i<n;i++)out.push(((i<6?a:b)>>>((i%6)*5))&31);return out;}
+ function check(p){p=simplify(p);if(p.length>=best.length)return;let x=s;for(let m of p)x=apply(x,m);if(face(x)===home)best=p;}
+ // Search from the original and inverse states. Every viable reverse match is verified.
+ for(let rev=0;rev<2;rev++){
+  let start=rev?invert(s):s;root=coordAxis(start);r2=coord(rotate(start));r3=coord(rotate(rotate(start)));curr.set(root.concat(r2.slice(0,3),r3.slice(0,3),[0,0,255],jSym.map(r=>jointCoord(start,r)),[0]));let cnt=1;
+  for(let depth=1;depth<=Math.min(11,best.length-8);depth++){
+   generation++;heads.fill(-1);tails.fill(-1);counts.fill(0);cutoffs.fill(511);kepts.fill(0);let nn=0,shift=((depth-1)%6)*5,rem=best.length-depth-1;
+   for(let i=0;i<cnt;i++){let j=i*stride,t=curr[j],e=curr[j+1],z=curr[j+2],c=curr[j+3],a=curr[j+4],b=curr[j+5],g=curr[j+6],u=curr[j+7],v=curr[j+8],w=curr[j+9],x=curr[j+10],y=curr[j+11],l=curr[j+12],p0=curr[j+13],p1=curr[j+14],last=curr[j+15],j0=curr[j+16],j1=curr[j+17],j2=curr[j+18],j3=curr[j+19],history=curr[j+20];let ti=t*18,ei=e*18,zi=z*18,ci=c*18,ai=a*18,bi=b*18,gi=g*18,ui=u*18,vi=v*18,wi=w*18,xi=x*18,yi=y*18,li=l*18;
+    for(let m=0;m<18;m++){let f=m/3|0;if(skip(f,last))continue;let tt=T[ti+m],ee=E[ei+m],zz=S[zi+m],cc=C18[ci+m],hc=ch(cc,tt);if(hc>rem)continue;let h=gh(tt,ee,zz);if(h>rem)continue;let m2=rotm[m],uu=T[ui+m2],vv=E[vi+m2],ww=S[wi+m2],h2=gh(uu,vv,ww);if(h2>rem)continue;let m3=rotm2[m],xx=T[xi+m3],yy=E[yi+m3],ll=S[li+m3],h3=gh(xx,yy,ll);if(h3>rem)continue;let aa=E4[ai+m],bb=E4[bi+m],gg=E4[gi+m],ha=e4h(0,aa,ee),hb=e4h(1,bb,ee),hg=e4h(2,gg,ee),mx=Math.max(h,h2,h3,hc,ha,hb,hg);if(mx>rem)continue;let k0=jointNext(j0,m,0),k1=jointNext(j1,m,1),k2=jointNext(j2,m,2),k3=jointNext(j3,m,3),d0=jointD[k0],d1=jointD[k1],d2=jointD[k2],d3=jointD[k3];mx=Math.max(mx,d0,d1,d2,d3);if(mx>rem)continue;
+     let eh=ejH(aa,bb,ee);mx=Math.max(mx,eh);if(mx>rem)continue;let q0=p0,q1=p1;if(depth<=6)q0|=m<<shift;else q1|=m<<shift;
+     if(mx<=7){let tail=symTail(cc,tt,ee,aa,bb,gg,Math.min(7,rem));if(tail){let p=decode(q0,q1,depth).concat(tail);check(rev?p.reverse().map(inv):p);continue;}}
+     if(depth>=Math.min(11,best.length-8))continue;let hs=h+h2+h3,es=ha+hb+hg,js=d0+d1+d2+d3,base=5*mx+2*hs+3*hc+es+2*js, hist=history+base;
+     let val=mode===0?base+4*eh:mode===1?5*mx+2*hs+hc+es+js+8*eh:mode===2?5*mx+hs+3*hc+es+2*js+5*eh:base+2*eh;val=Math.min(511,val);let first=q0&31,group=groupsN===18?first:groupsN===6?first/3|0:groupsN===9?first%9:groupsN===54?first*3+((depth>=2?(q0>>>5&31)/3|0:0)%3):groupsN===36?(first/3|0)*6+(depth>=2?(q0>>>5&31)/3|0:0):groupsN===108?first*6+(depth>=2?(q0>>>5&31)/3|0:0):((first/3|0)*3+((depth>=2?q0>>>5&31:0)%3))%groupsN,off=group*512,vi2=off+val;if(val>cutoffs[group]||counts[vi2]>=quota)continue;let hash=(Math.imul(cc*2187+tt,0x9e3779b1)^Math.imul(ee,0x85ebca6b)^Math.imul(aa,0xc2b2ae35)^Math.imul(bb,0x27d4eb2f)^Math.imul(gg,0x165667b1)^Math.imul(group,0x27d4eb2f))>>>0,k=hash&mask;while(stamp[k]===generation&&hashes[k]!==hash)k=(k+1)&mask;if(stamp[k]===generation)continue;stamp[k]=generation;hashes[k]=hash;
+     let ix=nn++,o=ix*stride;next[o]=tt;next[o+1]=ee;next[o+2]=zz;next[o+3]=cc;next[o+4]=aa;next[o+5]=bb;next[o+6]=gg;next[o+7]=uu;next[o+8]=vv;next[o+9]=ww;next[o+10]=xx;next[o+11]=yy;next[o+12]=ll;next[o+13]=q0;next[o+14]=q1;next[o+15]=f;next[o+16]=k0;next[o+17]=k1;next[o+18]=k2;next[o+19]=k3;next[o+20]=hist;link[ix]=-1;if(heads[vi2]===-1)heads[vi2]=ix;else link[tails[vi2]]=ix;tails[vi2]=ix;counts[vi2]++;let cut=cutoffs[group];if(val<=cut){let kept=++kepts[group];while(cut>0&&kept-counts[off+cut]>=quota){kept-=counts[off+cut];cut--;}kepts[group]=kept;cutoffs[group]=cut;}
+    }
+   }
+   cnt=0;for(let group=0;group<groupsN;group++){let keep=0;for(let h=0;h<512&&keep<quota;h++)for(let k=heads[group*512+h];k!==-1&&keep<quota;k=link[k]){curr.set(next.subarray(k*stride,(k+1)*stride),cnt++*stride);keep++;}}if(!cnt||best.length<=14)break;
+  }
+ }
+ return best;
+}
+function epBeam(s,inc,width=12000,mode=0,groupsN=18){if(inc.length<=14)return inc;let quota=Math.floor(width/groupsN);let best=inc,root=coordAxis(s),r2=coord(rotate(s)),r3=coord(rotate(rotate(s))),stride=21,maxN=width*18,curr=new Uint32Array(width*stride),next=new Uint32Array(width*stride),link=new Int32Array(width),prev=new Int32Array(width),heads=new Int32Array(512*groupsN),tails=new Int32Array(512*groupsN),counts=new Uint32Array(512*groupsN),cutoffs=new Int32Array(groupsN),kepts=new Int32Array(groupsN),hn=1<<Math.ceil(Math.log2(maxN*2)),stamp=new Uint32Array(hn),hashes=new Uint32Array(hn),mask=hn-1,generation=0,home=face(solved());
+ function decode(a,b,n){let out=[];for(let i=0;i<n;i++)out.push(((i<6?a:b)>>>((i%6)*5))&31);return out;}
+ function check(p){p=simplify(p);if(p.length>=best.length)return;let x=s;for(let m of p)x=apply(x,m);if(face(x)===home)best=p;}
+ // Search from the original and inverse states. Every viable reverse match is verified.
+ for(let rev=0;rev<2;rev++){
+  let start=rev?invert(s):s;root=coordAxis(start);r2=coord(rotate(start));r3=coord(rotate(rotate(start)));curr.set(root.concat(r2.slice(0,3),r3.slice(0,3),[0,0,255],jSym.map(r=>jointCoord(start,r)),[0]));let cnt=1;
+  for(let depth=1;depth<=Math.min(11,best.length-8);depth++){
+   generation++;heads.fill(-1);tails.fill(-1);counts.fill(0);cutoffs.fill(511);kepts.fill(0);let nn=0,shift=((depth-1)%6)*5,rem=best.length-depth-1;
+   for(let i=0;i<cnt;i++){let j=i*stride,t=curr[j],e=curr[j+1],z=curr[j+2],c=curr[j+3],a=curr[j+4],b=curr[j+5],g=curr[j+6],u=curr[j+7],v=curr[j+8],w=curr[j+9],x=curr[j+10],y=curr[j+11],l=curr[j+12],p0=curr[j+13],p1=curr[j+14],last=curr[j+15],j0=curr[j+16],j1=curr[j+17],j2=curr[j+18],j3=curr[j+19],history=curr[j+20];let ti=t*18,ei=e*18,zi=z*18,ci=c*18,ai=a*18,bi=b*18,gi=g*18,ui=u*18,vi=v*18,wi=w*18,xi=x*18,yi=y*18,li=l*18;
+    for(let m=0;m<18;m++){let f=m/3|0;if(skip(f,last))continue;let tt=T[ti+m],ee=E[ei+m],zz=S[zi+m],cc=C18[ci+m],hc=ch(cc,tt);if(hc>rem)continue;let h=gh(tt,ee,zz);if(h>rem)continue;let m2=rotm[m],uu=T[ui+m2],vv=E[vi+m2],ww=S[wi+m2],h2=gh(uu,vv,ww);if(h2>rem)continue;let m3=rotm2[m],xx=T[xi+m3],yy=E[yi+m3],ll=S[li+m3],h3=gh(xx,yy,ll);if(h3>rem)continue;let aa=E4[ai+m],bb=E4[bi+m],gg=E4[gi+m],ha=e4h(0,aa,ee),hb=e4h(1,bb,ee),hg=e4h(2,gg,ee),mx=Math.max(h,h2,h3,hc,ha,hb,hg);if(mx>rem)continue;let k0=jointNext(j0,m,0),k1=jointNext(j1,m,1),k2=jointNext(j2,m,2),k3=jointNext(j3,m,3),d0=jointD[k0],d1=jointD[k1],d2=jointD[k2],d3=jointD[k3];mx=Math.max(mx,d0,d1,d2,d3);if(mx>rem)continue;
+     let eh=ejH(aa,bb,ee);mx=Math.max(mx,eh);if(mx>rem)continue;let ph=epH(aa,bb,gg,rem);mx=Math.max(mx,ph);if(mx>rem)continue;let q0=p0,q1=p1;if(depth<=6)q0|=m<<shift;else q1|=m<<shift;
+     if(mx<=7){let tail=symTail(cc,tt,ee,aa,bb,gg,Math.min(7,rem));if(tail){let p=decode(q0,q1,depth).concat(tail);check(rev?p.reverse().map(inv):p);continue;}}
+     if(depth>=Math.min(11,best.length-8))continue;let hs=h+h2+h3,es=ha+hb+hg,js=d0+d1+d2+d3,base=5*mx+2*hs+3*hc+es+2*js, hist=history+base;
+     let val=mode===0?base+4*ph+2*eh:mode===1?5*mx+2*hs+hc+es+js+8*ph+3*eh:mode===2?5*mx+hs+3*hc+es+2*js+5*ph+4*eh:mode===3?base+2*ph:mode===4?5*mx+3*hs+4*hc+6*ph+4*eh:mode===5?5*mx+hs+5*hc+7*ph+5*eh:mode===6?6*mx+3*hc+5*ph+3*eh+js:mode===7?4*mx+2*hs+hc+8*ph+6*eh+3*js:mode===8?5*mx+3*hc+3*ph+4*eh+2*js+Math.floor(hist/(depth*4)):mode===9?base+3*ph+3*eh+((Math.imul(cc+tt,17)^Math.imul(ee+aa,251)^bb^gg)>>>0)%11:base+4*ph+2*eh;val=Math.min(511,val);let first=q0&31,group=groupsN===18?first:groupsN===6?first/3|0:groupsN===9?first%9:groupsN===54?first*3+((depth>=2?(q0>>>5&31)/3|0:0)%3):groupsN===36?(first/3|0)*6+(depth>=2?(q0>>>5&31)/3|0:0):groupsN===108?first*6+(depth>=2?(q0>>>5&31)/3|0:0):((first/3|0)*3+((depth>=2?q0>>>5&31:0)%3))%groupsN,off=group*512,vi2=off+val;if(kepts[group]>=quota&&val>=cutoffs[group])continue;let hash=(Math.imul(cc*2187+tt,0x9e3779b1)^Math.imul(ee,0x85ebca6b)^Math.imul(aa,0xc2b2ae35)^Math.imul(bb,0x27d4eb2f)^Math.imul(gg,0x165667b1)^Math.imul(group,0x27d4eb2f))>>>0,k=hash&mask;while(stamp[k]===generation&&hashes[k]!==hash)k=(k+1)&mask;if(stamp[k]===generation)continue;stamp[k]=generation;hashes[k]=hash;
+     let ix;if(kepts[group]<quota){ix=group*quota+kepts[group]++;}else{let worst=off+cutoffs[group];ix=tails[worst];let p=prev[ix];tails[worst]=p;if(p<0)heads[worst]=-1;else link[p]=-1;counts[worst]--;}let o=ix*stride;next[o]=tt;next[o+1]=ee;next[o+2]=zz;next[o+3]=cc;next[o+4]=aa;next[o+5]=bb;next[o+6]=gg;next[o+7]=uu;next[o+8]=vv;next[o+9]=ww;next[o+10]=xx;next[o+11]=yy;next[o+12]=ll;next[o+13]=q0;next[o+14]=q1;next[o+15]=f;next[o+16]=k0;next[o+17]=k1;next[o+18]=k2;next[o+19]=k3;next[o+20]=hist;link[ix]=-1;prev[ix]=tails[vi2];if(heads[vi2]===-1)heads[vi2]=ix;else link[tails[vi2]]=ix;tails[vi2]=ix;counts[vi2]++;if(kepts[group]===quota){let cut=cutoffs[group];while(cut>val&&!counts[off+cut])cut--;cutoffs[group]=cut;}
+    }
+   }
+   cnt=0;for(let group=0;group<groupsN;group++){let keep=0;for(let h=0;h<512&&keep<quota;h++)for(let k=heads[group*512+h];k!==-1&&keep<quota;k=link[k]){curr.set(next.subarray(k*stride,(k+1)*stride),cnt++*stride);keep++;}}if(!cnt||best.length<=14)break;
+  }
+ }
+ return best;
+}
+
+
+
+
 
 function exactRewrite(s,inc){let best=inc,home=face(solved());function take(p){p=simplify(p);if(p.length>=best.length)return false;let x=s;for(let m of p)x=apply(x,m);if(face(x)!==home)return false;best=p;return true;}
  // Solve any substring of the incumbent from both ends. Exact seven-move tails,
@@ -262,6 +398,10 @@ function exactRewrite(s,inc){let best=inc,home=face(solved());function take(p){p
   }if(!changed)break;
  }return best;
 }
+
+function epFrame(s,inc,width=12000,mode=0,groupsN=18,r=0){if(!r)return epBeam(s,inc,width,mode,groupsN);let y=sym[r];
+ let [t,e,z,c,a,b,g]=coordAxis(s),p=rotatePerm(s[0],y),tt=twAdd[twRot[r*2187+t]*2187+twistDelta(s[0],y)],ee=transformEdge(r,e,a,b,g),ep=zero(12);for(let k=0;k<3;k++){let x=unrank4(ee[k+1]);for(let j=0;j<4;j++)ep[x[j]]=groups[k][j];}let x=[p,unori(tt,8,3),ep,unori(ee[0],12,2)],b0=inc.map(m=>symMoves[r*18+m]);if(!verified(x,b0))throw Error('frame check');let ans=epBeam(x,b0,width,mode,groupsN).map(m=>symMoves[invsym[r]*18+m]);return verified(s,ans)&&ans.length<inc.length?ans:inc;}
+
 const fast=(()=>{const module={exports:{}};
 "use strict";
 
@@ -869,7 +1009,7 @@ var min2phase = (function() {
 
 	Search.prototype.initSearch = function() {
 		this.conjMask = (TRY_INVERSE ? 0 : 0x38) | (TRY_THREE_AXES ? 0 : 0x36);
-		this.maxPreMoves = this.conjMask > 7 ? 0 : MAX_PRE_MOVES;
+		this.maxPreMoves = this.conjMask > 7 ? 0 : Math.min(MAX_PRE_MOVES,this.preLimit??MAX_PRE_MOVES);
 
 		for (var i = 0; i < 6; i++) {
 			this.urfCubieCube[i].init(this.cc.ca, this.cc.ea);
@@ -932,16 +1072,16 @@ var min2phase = (function() {
 			return 1;
 		}
 		this.preMoveLen = this.maxPreMoves - maxl;
-		if (this.isRec ? (this.depth1 == this.length1 - this.preMoveLen) :
-			(this.preMoveLen == 0 || (0x36FB7 >> lm & 1) == 0)) {
+		if (this.preMoveLen>=(this.preMin??0)&&(this.isRec ? (this.depth1 == this.length1 - this.preMoveLen) :
+			(this.preMoveLen == 0 || (0x36FB7 >> lm & 1) == 0))) {
 			this.depth1 = this.length1 - this.preMoveLen;
 			this.phase1Cubie[0].init(cc.ca, cc.ea) /* = cc*/ ;
 			this.allowShorter = this.depth1 == MIN_P1LENGTH_PRE && this.preMoveLen != 0;
 
-			if (this.nodeUD[this.depth1 + 1].setWithPrun(cc, this.depth1) &&
-				this.phase1(this.nodeUD[this.depth1 + 1], this.depth1, -1) == 0) {
-				return 0;
-			}
+			if(this.nodeUD[this.depth1+1].setWithPrun(cc,this.depth1)){
+    if(this.raw1){let t=0,e=0,z=0;for(let i=0;i<7;i++)t=t*3+(cc.ca[i]>>>4);for(let i=0;i<12;i++){let v=cc.ea[i];if((v&15)>=8)z|=1<<i;if(i<11)e=e*2+(v>>>4);}if(this.rawPhase(t,e,mi[z],this.depth1,-1)===0)return 0;}
+    else if(this.phase1(this.nodeUD[this.depth1+1],this.depth1,-1)===0)return 0;
+   }
 		}
 
 		if (maxl == 0 || this.preMoveLen + MIN_P1LENGTH_PRE >= this.length1) {
@@ -974,6 +1114,8 @@ var min2phase = (function() {
 	}
 
 	Search.prototype.search = function() {
+  if(this.fixedStage){this.length1=this.fixedStage[0];this.urfIdx=this.fixedStage[1];if(this.length1>=this.sol||(this.conjMask&1<<this.urfIdx))return 'Error 7';this.firstFilter=this.firstFilters[this.urfIdx];this.lastFilter=this.lastFilters[this.urfIdx];this.phase1PreMoves(this.maxPreMoves,-30,this.urfCubieCube[this.urfIdx],0);return this.moveSol==null?'Error 7':this.moveSol;}
+
 		for (this.length1 = this.isRec ? this.length1 : 0; this.length1 < this.sol; this.length1++) {
 			for (this.urfIdx = this.isRec ? this.urfIdx : 0; this.urfIdx < 6; this.urfIdx++) {
 				if ((this.conjMask & 1 << this.urfIdx) != 0) {
@@ -1051,7 +1193,7 @@ var min2phase = (function() {
 			this.sol = this.moveSol.length;
 			this.moveSol = this.solutionToString();
 		}
-		if (this.workLeft <= 0) return 0;
+		if (this.workLeft <= 0 || (this.stopLen!==undefined&&this.sol<=this.stopLen)) return 0;
 		if (depth2 != maxDep2 - 1) { //At least one solution has been found.
 			return this.probe >= this.probeMin ? 0 : 1;
 		} else {
@@ -1111,6 +1253,23 @@ var min2phase = (function() {
 		}
 		return 1;
 	}
+
+ // Raw twist/flip/slice coordinates use the exact joint G1 pruning table.
+ // This search is restricted by deterministic node counts and has no instance-specific data.
+ Search.prototype.rawPhase=function(t,e,z,maxl,lm){let k=GKey[e*495+z],frame=k>>>28,base=k&0xfffffff,tt=GTw[frame*2187+t],i=base+tt,v=(G1[i>>>1]>>>((i&1)*4))&15;return this.rawPhaseSym(base,tt,frame,(v||GDEPTH+2)-1,maxl,lm);};
+ Search.prototype.rawPhaseSym=function(base,t,frame,h,maxl,lm){
+  if(--this.workLeft<=0)return 0;
+  if(h>maxl)return 1;let d=this.depth1-maxl;
+  if(maxl===this.depth1-1&&(this.firstFilter>>lm&1))return 1;
+  if(h===0&&maxl<5){if(this.allowShorter||maxl===0){this.depth1-=maxl;let r=this.initPhase2Pre();this.depth1+=maxl;return r;}return 1;}
+  if(maxl<=0)return 1;
+  let ci=(base/2187|0)*18,fi=frame*18;
+  for(let axis=0;axis<18;axis+=3){if(axis===lm||axis===lm-9)continue;for(let m=axis;m<axis+3;m++){
+   let mm=GSMove[fi+m],k=GMC[ci+mm],r=k>>>28,bb=k&0xfffffff,tt=GTMove[(r*18+mm)*2187+t],i=bb+tt,v=(G1[i>>>1]>>>((i&1)*4))&15,hh=(v||GDEPTH+2)-1;if(hh>maxl)break;if(hh===maxl)continue;
+   this.move[d]=m;this.valid1=Math.min(this.valid1,d);let ans=this.rawPhaseSym(bb,tt,GSComp[(r<<4)+frame],hh,maxl-1,axis);if(ans===0)return 0;if(ans===2)break;
+  }}return 1;
+ };
+
 	Search.prototype.appendSolMove = function(curMove) {
 		if (this.moveSol.length == 0) {
 			this.moveSol.push(curMove);
@@ -1671,16 +1830,29 @@ if (typeof module !== 'undefined' && typeof module.exports !== 'undefined') {
 return module.exports;})();
 // Never replace a verified incumbent with an unverified or longer answer.
 function verified(s,a){if(!a||!Array.isArray(a)||a.some(m=>!Number.isInteger(m)||m<0||m>17))return false;let x=s;for(const m of a)x=apply(x,m);return face(x)===face(solved());}
-function fastTrial(s,budget,limit,first){const sr=new fast.Search();sr.workLeft=budget;const p=sr.solution(face(s),limit,1e9,first?0:1e9);if(p.startsWith('Error'))return null;const a=simplify(p.trim().split(/\s+/).filter(Boolean).map(m=>colors.indexOf(m[0])*3+(m[1]==='2'?1:m[1]==="'"?2:0)));return verified(s,a)?a:null;}
+function fastTrial(s,budget,limit,first){const sr=new fast.Search();sr.workLeft=budget;sr.raw1=true;if(!first)sr.stopLen=16;const p=sr.solution(face(s),limit,1e9,first?0:1e9);if(p.startsWith('Error'))return null;const a=simplify(p.trim().split(/\s+/).filter(Boolean).map(m=>colors.indexOf(m[0])*3+(m[1]==='2'?1:m[1]==="'"?2:0)));return verified(s,a)?a:null;}
 const initGeom=init;init=function(){fast.initFull();initGeom();};
 function initial(s){let a=fastTrial(s,500000,25,true);if(!a)a=fastTrial(s,3000000,30,true);if(!a)throw Error('initial solver exhausted');return a;}
-function improve(s,a,budget=3000000){const take=b=>{if(b&&b.length<a.length&&verified(s,b))a=b;};take(fastTrial(s,budget,a.length-1,false));take(exactRewrite(s,a));if(a.length>=19)take(symBeam(s,a,12000));else if(a.length===18)take(symBeam(s,a,4000));take(exactRewrite(s,a));if(a.length>=19)take(symBeam(s,a,12000,-1));else if(a.length===18)take(symBeam(s,a,4000,-1));return a;}
+function improve(s,a,budget=3000000,beamWork={left:108000},row=null){const take=b=>{if(b&&b.length<a.length&&verified(s,b))a=b;};take(fastTrial(s,budget,a.length-1,false));take(exactRewrite(s,a));function refine(omit){let w=Math.min(beamWork.left,a.length>=19?12000:a.length===18?4000:0);if(w>=2000){beamWork.left-=w;if(row)row.effort+=w;take(symBeam(s,a,w,omit));}}refine(3);take(exactRewrite(s,a));refine(-1);return a;}
 function ensemble(s,budget=3000000){return improve(s,initial(s),budget);}
 
-function ensembleBatch(states,answers){const rows=states.map((s,i)=>({s,a:answers?answers[i]:initial(s)}));for(let r of rows)r.a=improve(r.s,r.a);let remaining=34000,used=new Set();while(remaining>=2000){let best=null,priority=-Infinity;for(let i=0;i<rows.length;i++){let r=rows[i];if(r.a.length<17||used.has(i))continue;let c=coordAxis(r.s),h=Math.max(ch(c[3],c[0]),gh(...c));let value=2*r.a.length-h*.2;if(value>priority){priority=value;best=i;}}if(best===null)break;used.add(best);let r=rows[best],w=Math.min(remaining,r.a.length>=19?12000:r.a.length===18?5000:2500);if(w<2000)break;remaining-=w;let a=jointBeam(r.s,r.a,w);if(a.length<r.a.length&&verified(r.s,a))r.a=a;}return rows.map(r=>r.a);}
+function ensembleBatch(states,answers){const rows=states.map((s,i)=>({s,a:answers?answers[i]:initial(s),effort:0}));let beamWork={left:80000};function take(r,b){if(b&&b.length<r.a.length&&verified(r.s,b))r.a=b;}for(let r of rows){if(r.a.length>16)take(r,fastTrial(r.s,3000000,r.a.length-1,false));take(r,exactRewrite(r.s,r.a));}for(let pass=0;pass<2;pass++){for(let r of rows){let w=Math.min(beamWork.left,r.a.length>=19?(pass===0?12000:8000):r.a.length===18?(pass===0?4000:0):0);if(w>=2000){beamWork.left-=w;r.effort+=w;take(r,symBeam(r.s,r.a,w,pass===0?3:-1));}if(pass===0)take(r,exactRewrite(r.s,r.a));}}let remaining=34000,used=new Set();while(remaining>=2000){let best=null,priority=-Infinity;for(let i=0;i<rows.length;i++){let r=rows[i];if(r.a.length<17||used.has(i))continue;let c=coordAxis(r.s),h=Math.max(ch(c[3],c[0]),gh(...c));let value=2*r.a.length-h*.2;if(value>priority){priority=value;best=i;}}if(best===null)break;used.add(best);let r=rows[best],w=Math.min(remaining,r.a.length>=19?12000:r.a.length===18?5000:2500);if(w<2000)break;remaining-=w;r.effort+=w;let a=jointBeam(r.s,r.a,w);if(a.length<r.a.length&&verified(r.s,a))r.a=a;}let extra=16000;for(let r of rows.slice().sort((a,b)=>b.a.length-a.a.length)){if(r.a.length<19||extra<6000)break;let w=Math.min(extra,16000);extra-=w;r.effort+=w;let a=strataBeam(r.s,r.a,w,0,18);if(a.length<r.a.length&&verified(r.s,a))r.a=a;}rawBatch(rows,5850000,650000,4);let ework=12000;for(let r of rows.filter(r=>r.a.length>=18).sort((a,b)=>b.a.length-a.a.length||a.effort-b.effort)){if(r.a.length<18||ework<6000)break;ework-=6000;let a=epBeam(r.s,r.a,6000,0,18);if(a.length<r.a.length&&verified(r.s,a))r.a=a;}return rows.map(r=>r.a);}
+
+
+function rawProbe(s,inc,budget,axis,delta=4,pre=1){let sr=new fast.Search();sr.fixedStage=[inc.length-delta,axis];sr.workLeft=budget;sr.raw1=true;sr.preLimit=pre;sr.preMin=pre;let p=sr.solution(face(s),inc.length-1,1e9,0);if(p.startsWith('Error'))return inc;let a=simplify(p.trim().split(/\s+/).filter(Boolean).map(m=>colors.indexOf(m[0])*3+(m[1]==='2'?1:m[1]==="'"?2:0)));return a.length<inc.length&&verified(s,a)?a:inc;}
+function rawRefine(s,inc,perView=650000,delta=4,pre=1){let a=inc;for(let r=0;r<6;r++){let b=rawProbe(s,a,perView,r,delta,pre);if(b.length<a.length)return b;}return a;}
+function rawBatch(rows,cap=15600000,perView=650000,delta=4){let order=rows.slice().sort((a,b)=>b.a.length-a.a.length),todo=order.filter(r=>r.a.length>=18);let done=new Set();for(let view=0;view<6;view++)for(let r of todo){if(cap<perView||r.a.length<18||done.has(r))continue;cap-=perView;let a=rawProbe(r.s,r.a,perView,view,delta,1);if(a.length<r.a.length){r.a=a;done.add(r);}}}
 
 const notation=m=>colors[m/3|0]+['','2',"'"][m%3];
 if(require.main===module){init();const cubes=fs.readdirSync('/input').sort().map(name=>({name,s:parse(fs.readFileSync('/input/'+name+'/cube.txt','utf8').trim())}));function write(c,a){if(!verified(c.s,a))throw Error('invalid answer');fs.mkdirSync('/output/'+c.name,{recursive:true});fs.writeFileSync('/output/'+c.name+'/solution.txt',a.map(notation).join(' ')+'\n');}for(const c of cubes){c.a=initial(c.s);write(c,c.a);}const ans=ensembleBatch(cubes.map(c=>c.s),cubes.map(c=>c.a));for(let i=0;i<cubes.length;i++)write(cubes[i],ans[i]);}
 module.exports={init,solve,ensemble,ensembleBatch,apply,solved,face,parse,notation,rotate};
 
 module.exports.checkG1=checkG1;module.exports.gh=gh;
+module.exports.ejBeam=ejBeam;module.exports.ejH=ejH;
+
+module.exports.epBeam=epBeam;module.exports.epH=epH;
+
+module.exports.epFrame=epFrame;
+
+module.exports.rawProbe=rawProbe;module.exports.rawRefine=rawRefine;
+
